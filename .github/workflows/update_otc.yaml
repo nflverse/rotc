@@ -1,27 +1,68 @@
 on:
   schedule:
-    # runs every day at 7:00 AM UTC = 3AM ET
-    - cron:  '0 7 * * *'
+    # every day at 7:13 AM UTC = 3:13 AM ET
+    - cron: '13 7 * * *'
   workflow_dispatch:
 
 name: Update OTC Contract Data
 
+# Uploads only need nflverse-data. Each job mints its upload token after
+# setup (which installs unpinned GitHub code) and sets it only on the release
+# step. See https://github.com/nflverse/actions
+permissions:
+  contents: read
+
 jobs:
-  update:
-    name: update data
+  player_ids:
+    name: Update OTC player IDs
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    env:
-      GITHUB_PAT: ${{ secrets.NFLVERSE_GH_TOKEN }}
+    container: ghcr.io/nflverse/r-runner:latest
     steps:
-      - uses: actions/checkout@v6
-      - uses: r-lib/actions/setup-r@v2
-      - uses: r-lib/actions/setup-r-dependencies@v2
+      - uses: nflverse/actions/setup@v1
         with:
-          cache-version: 1
-          extra-packages: |
-            nflverse/nflverse-data
-            nflverse/nflreadr
-            local::.
-      - name: Run otc update script
-        run: Rscript -e 'source("data-raw/release_otc_contract_data.R")'
+          packages: nflverse/nflverse-data nflverse/nflreadr
+          install-local: true
+
+      - id: upload-token
+        uses: nflverse/actions/app-token@v1
+        with:
+          client-id: ${{ vars.NFLVERSE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.NFLVERSE_APP_PRIVATE_KEY }}
+          repositories: nflverse-data
+          contents: write
+
+      - name: Release player IDs
+        run: Rscript data-raw/release_otc_player_ids.R
+        env:
+          # used by the gh cli for release uploads
+          GH_TOKEN: ${{ steps.upload-token.outputs.token }}
+          OTC_PLAYERID_ENDPOINT: ${{ secrets.OTC_PLAYERID_ENDPOINT }}
+          OTC_API_KEY: ${{ secrets.OTC_API_KEY }}
+
+  # Joins gsis IDs from the player IDs released above. Runs with the
+  # previous player IDs if that job failed.
+  contracts:
+    needs: player_ids
+    if: ${{ !cancelled() }}
+    name: Update OTC contracts
+    runs-on: ubuntu-latest
+    container: ghcr.io/nflverse/r-runner:latest
+    steps:
+      - uses: nflverse/actions/setup@v1
+        with:
+          packages: nflverse/nflverse-data nflverse/nflreadr
+          install-local: true
+
+      - id: upload-token
+        uses: nflverse/actions/app-token@v1
+        with:
+          client-id: ${{ vars.NFLVERSE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.NFLVERSE_APP_PRIVATE_KEY }}
+          repositories: nflverse-data
+          contents: write
+
+      - name: Release contracts
+        run: Rscript data-raw/release_otc_contract_data.R
+        env:
+          # used by the gh cli for release uploads
+          GH_TOKEN: ${{ steps.upload-token.outputs.token }}
