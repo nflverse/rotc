@@ -13,6 +13,8 @@
 #'   otc_player_details("https://overthecap.com/player/aaron-rodgers/1085/")
 #' }
 otc_player_details <- function(player_url) {
+  check_string(player_url, allow_empty = FALSE)
+
   # Pages worth testing against when OTC changes its layout:
   # active:           https://overthecap.com/player/brock-purdy/10307/
   # inactive:         https://overthecap.com/player/brett-favre/6357/

@@ -101,6 +101,7 @@ otc_historical_contracts <- function(
 #' otc_historical_contracts_all(c("QB", "K"))
 #' }
 otc_historical_contracts_all <- function(positions = NULL) {
+  check_character(positions, allow_na = FALSE, allow_null = TRUE)
   if (is.null(positions)) {
     positions <- names(available_positions)
   }
