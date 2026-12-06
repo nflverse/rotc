@@ -8,7 +8,7 @@ otc_historical_contracts_all(positions = NULL)
 }
 \arguments{
 \item{positions}{A character vector with valid position names forwarded to
-\code{\link[=otc_historical_contracts]{otc_historical_contracts()}}.}
+\code{\link[=otc_historical_contracts]{otc_historical_contracts()}}. Defaults to all positions.}
 }
 \value{
 A tibble
@@ -19,6 +19,6 @@ scrapes and binds multiple positions.
 }
 \examples{
 \donttest{
-# otc_historical_contracts_all()
+otc_historical_contracts_all(c("QB", "K"))
 }
 }

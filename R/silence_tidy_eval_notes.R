@@ -1,16 +1,15 @@
 utils::globalVariables(
   names = c(
-    "href",
     "apy_as_percent_of_cap_at_signing",
     "apy_cap_pct",
-    "player",
-    "team",
+    "gsis_id",
+    "gsis_player_id",
     "is_active",
-    "entry",
-    "draft_year",
-    "draft_round",
-    "draft_overall",
-    "position"
+    "player",
+    "position",
+    "team",
+    "year_signed",
+    "years"
   ),
   package = "rotc"
 )

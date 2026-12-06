@@ -14,7 +14,8 @@ otc_historical_contracts(
 historical contracts for.}
 }
 \value{
-A tibble
+A tibble with one row per contract. Money columns are in millions
+of dollars and \code{apy_cap_pct} is a share (0.245 means 24.5 \%).
 }
 \description{
 Scrape Historical Contracts By Position
