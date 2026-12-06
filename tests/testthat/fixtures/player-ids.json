@@ -1,0 +1,4 @@
+[
+  {"otc_id": 101, "name": "First Kicker", "gsis_id": "", "gsis_player_id": "00-0012345", "pfr_id": "KickFi00"},
+  {"otc_id": 2002, "name": "Second Kicker", "gsis_id": 0, "gsis_player_id": "", "pfr_id": "KickSe00"}
+]
