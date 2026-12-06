@@ -12,10 +12,17 @@ name: Update OTC Contract Data
 permissions:
   contents: read
 
+# A run that starts while another one is going waits, because both upload to
+# the same releases
+concurrency:
+  group: update-otc
+  cancel-in-progress: false
+
 jobs:
   player_ids:
     name: Update OTC player IDs
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     container: ghcr.io/nflverse/r-runner:latest
     steps:
       - uses: nflverse/actions/setup@v1
@@ -46,6 +53,7 @@ jobs:
     if: ${{ !cancelled() }}
     name: Update OTC contracts
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     container: ghcr.io/nflverse/r-runner:latest
     steps:
       - uses: nflverse/actions/setup@v1

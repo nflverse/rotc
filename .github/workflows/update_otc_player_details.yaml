@@ -9,6 +9,12 @@ name: Update OTC Player Details
 permissions:
   contents: read
 
+# Never scrape OTC twice at the same time, e.g. a manual run during the
+# scheduled one
+concurrency:
+  group: update-otc-player-details
+  cancel-in-progress: false
+
 jobs:
   update:
     name: Update OTC player details
@@ -20,7 +26,7 @@ jobs:
           packages: nflverse/nflverse-data nflverse/nflreadr
           install-local: true
 
-      # 4.6k player pages, 1-3 hours. Needs no token: it only reads public
+      # 4.6k player pages, about 1 hour. Needs no token: it only reads public
       # releases and OTC.
       - name: Scrape player details
         run: Rscript data-raw/scrape_otc_player_details.R

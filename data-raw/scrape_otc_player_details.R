@@ -1,4 +1,4 @@
-# Scrapes OTC player details. Takes 1-3 hours (4.6k player pages), longer
+# Scrapes OTC player details. Takes about an hour (4.6k player pages), longer
 # than an upload token lasts, so the upload is a separate script:
 # data-raw/release_otc_player_details.R releases the file written here.
 details_file <- Sys.getenv("OTC_DETAILS_FILE", "otc_player_details_update.rds")
