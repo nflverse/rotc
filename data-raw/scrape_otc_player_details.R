@@ -86,11 +86,9 @@ cli::cli_alert_info(
 )
 
 updated <- details_to_update |>
+  # rotc throttles requests to OTC itself, no need to sleep here
   purrr::map(purrr::possibly(
-    .f = function(url) {
-      Sys.sleep(0.5)
-      rotc::otc_player_details(url)
-    },
+    .f = rotc::otc_player_details,
     otherwise = tibble::tibble(),
     quiet = FALSE
   )) |>
@@ -122,4 +120,6 @@ if (nrow(save) < nrow(player_details)) {
 
 saveRDS(save, details_file)
 
-cli::cli_alert_success("Saved {.val {nrow(save)}} player details to {.file {details_file}}")
+cli::cli_alert_success(
+  "Saved {.val {nrow(save)}} player details to {.file {details_file}}"
+)
