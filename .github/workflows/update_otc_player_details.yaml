@@ -1,7 +1,7 @@
+# Triggered with `gh workflow run` by the crontab of an nflverse server, every
+# Sunday at 04:29 UTC. GitHub's own schedule started up to 9 hours late.
+# A successful run on main starts "Update OTC Contract Data" (update_otc.yaml).
 on:
-  schedule:
-    # every Sunday at 4:29 AM UTC = 12:29 AM ET
-    - cron: '29 4 * * SUN'
   workflow_dispatch:
 
 name: Update OTC Player Details
@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 # Never scrape OTC twice at the same time, e.g. a manual run during the
-# scheduled one
+# one from the crontab
 concurrency:
   group: update-otc-player-details
   cancel-in-progress: false

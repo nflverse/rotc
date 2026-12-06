@@ -8,6 +8,7 @@ rotc scrapes contract data from OverTheCap (OTC). Every request goes through `ot
 - Send every request to OTC through `otc_request()`, so the throttle holds across a whole scrape. Don't raise its rate or scrape in parallel.
 - Don't work around a refused request (403) of OTC.
 - Never run the release scripts in `data-raw/` locally, unless the maintainer asks.
+- The update workflows have no GitHub schedule. The crontab of an nflverse server starts them with `gh workflow run`, because GitHub's schedule started them up to 21 hours late. Don't add `schedule:` back. A change of a trigger time goes into that crontab, which the maintainer edits.
 - `data-raw/scrape_otc_player_details.R` refuses to release fewer players than are released now. Don't weaken that check.
 
 ### Code
