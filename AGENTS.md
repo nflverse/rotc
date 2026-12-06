@@ -109,9 +109,11 @@ This project uses skills from [posit-dev/skills](https://github.com/posit-dev/sk
 
 - Writing or changing tests? Use the `r-testthat` skill (the test style above takes precedence).
 - Deprecating, superseding or renaming a function or argument? Use the `r-lifecycle` skill.
+- Writing or changing messages, warnings, errors or progress output? Use the `r-cli` skill.
 - Adding input checking to an existing function or writing a new exported function? Read `usethis::learn_tidy_skill("arg-checking")`.
 - Reviewing a change? Use the `critical-code-reviewer` skill, and the `review-testing` skill for its tests.
 - Creating a PR or addressing review comments? Use the `pr-create`, `pr-threads-address` and `pr-threads-resolve` skills.
+- rotc is never submitted to CRAN, it only runs in the nflverse workflows. Don't use `r-cran-extrachecks` or `r-cran-status`, and don't change code only to satisfy CRAN policies.
 
 ## Git
 
