@@ -1,13 +1,19 @@
+# Triggered with `gh workflow run` by the crontab of an nflverse server, every
+# Sunday at 04:29 UTC. GitHub's own schedule started up to 9 hours late.
+# A successful run on main starts "Update OTC Contract Data" (update_otc.yaml).
 on:
-  schedule:
-    # every Sunday at 4:29 AM UTC = 12:29 AM ET
-    - cron: '29 4 * * SUN'
   workflow_dispatch:
 
 name: Update OTC Player Details
 
 permissions:
   contents: read
+
+# Never scrape OTC twice at the same time, e.g. a manual run during the
+# one from the crontab
+concurrency:
+  group: update-otc-player-details
+  cancel-in-progress: false
 
 jobs:
   update:
@@ -20,7 +26,7 @@ jobs:
           packages: nflverse/nflverse-data nflverse/nflreadr
           install-local: true
 
-      # 4.6k player pages, 1-3 hours. Needs no token: it only reads public
+      # 4.6k player pages, about 1 hour. Needs no token: it only reads public
       # releases and OTC.
       - name: Scrape player details
         run: Rscript data-raw/scrape_otc_player_details.R

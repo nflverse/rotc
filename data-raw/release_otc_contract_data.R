@@ -11,57 +11,40 @@ player_ids <- nflreadr::rds_from_url(
 )
 id_map <- player_ids$gsis_id |> rlang::set_names(player_ids$otc_id)
 
-# we unnest season_history and contract_history to parse strings
-# including $ or % signs for compatibility with arrow
-# after this step, there won't be any NULL season_history or contract_history
-# rows. Instead, there will be nested tibbles with 1 row containing all NA
+# Parses character columns of a nested list column that contain $ or % signs
+# into numbers, for compatibility with arrow. Unnesting first means a column is
+# parsed for all players as soon as any player has a $ or % in it, so the
+# nested tibbles end up with consistent types.
+# After this step, there won't be any NULL rows in `col`. Instead, there will
+# be nested tibbles with 1 row containing all NA.
+parse_money_columns <- function(df, col) {
+  prefix <- paste0(col, "_")
+  has <- function(pattern) {
+    \(x) is.character(x) && any(stringr::str_detect(x, pattern), na.rm = TRUE)
+  }
+  df |>
+    tidyr::unnest(dplyr::all_of(col), keep_empty = TRUE, names_sep = "_") |>
+    dplyr::mutate(
+      # $ amounts in millions
+      dplyr::across(
+        dplyr::starts_with(prefix) & dplyr::where(has("\\$")),
+        \(x) readr::parse_number(x) / 1e6
+      ),
+      # percentages as shares
+      dplyr::across(
+        dplyr::starts_with(prefix) & dplyr::where(has("%")),
+        \(x) readr::parse_number(x, na = "--") / 100
+      )
+    ) |>
+    tidyr::nest(
+      "{col}" := dplyr::starts_with(prefix),
+      .names_sep = "_"
+    )
+}
+
 player_details_parsed <- player_details |>
-  tidyr::unnest(
-    season_history,
-    keep_empty = TRUE,
-    names_sep = "_"
-  ) |>
-  dplyr::mutate(
-    # parse columns that include a $ sign for arrow compatibility
-    dplyr::across(
-      dplyr::where(~ any(stringr::str_detect(.x, "\\$"), na.rm = TRUE)) &
-        dplyr::starts_with("season_history"),
-      ~ readr::parse_number(.x) / 1e6
-    ),
-    # parse columns that include a % sign for arrow compatibility
-    dplyr::across(
-      dplyr::where(~ any(stringr::str_detect(.x, "\\%"), na.rm = TRUE)) &
-        dplyr::starts_with("season_history"),
-      ~ readr::parse_number(.x, na = "--") / 100
-    )
-  ) |>
-  tidyr::nest(
-    season_history = dplyr::starts_with("season_history"),
-    .names_sep = "_"
-  ) |>
-  tidyr::unnest(
-    contract_history,
-    keep_empty = TRUE,
-    names_sep = "_"
-  ) |>
-  dplyr::mutate(
-    # parse columns that include a $ sign for arrow compatibility
-    dplyr::across(
-      dplyr::where(~ any(stringr::str_detect(.x, "\\$"), na.rm = TRUE)) &
-        dplyr::starts_with("contract_history"),
-      ~ readr::parse_number(.x) / 1e6
-    ),
-    # parse columns that include a % sign for arrow compatibility
-    dplyr::across(
-      dplyr::where(~ any(stringr::str_detect(.x, "\\%"), na.rm = TRUE)) &
-        dplyr::starts_with("contract_history"),
-      ~ readr::parse_number(.x, na = "--") / 100
-    )
-  ) |>
-  tidyr::nest(
-    contract_history = dplyr::starts_with("contract_history"),
-    .names_sep = "_"
-  ) |>
+  parse_money_columns("season_history") |>
+  parse_money_columns("contract_history") |>
   # player url would be duplicated so we drop it here
   dplyr::select(-player_url)
 

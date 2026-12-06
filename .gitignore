@@ -6,3 +6,4 @@
 .Renviron
 .positai
 otc_player_details_update.rds
+data-raw/*.rds

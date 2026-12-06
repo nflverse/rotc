@@ -10,7 +10,10 @@ otc_player_details(player_url)
 \item{player_url}{A valid OverTheCap player url}
 }
 \value{
-A tibble containing draft details and contract season history
+A one-row tibble with the player's bio, draft details, and the list
+columns \code{season_history} and \code{contract_history}. An empty tibble if the
+page has neither history. Undrafted players get their entry year in
+\code{draft_year} and their first team in \code{draft_team}.
 }
 \description{
 Scrape Player Details

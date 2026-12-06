@@ -10,10 +10,16 @@ otc_player_ids(
 )
 }
 \arguments{
-\item{endpoint}{endpoint (defaults to environment variable OTC_PLAYERID_ENDPOINT)}
+\item{endpoint}{endpoint (defaults to environment variable
+\code{OTC_PLAYERID_ENDPOINT})}
 
-\item{api_key}{api key (defaults to environment variable OTC_API_KEY)}
+\item{api_key}{api key (defaults to environment variable \code{OTC_API_KEY})}
+}
+\value{
+A data frame with one row per player. Empty strings and zeros are
+turned into \code{NA}.
 }
 \description{
-Retrieve player ID mappings
+Loads OverTheCap's player ID mapping from a private endpoint.
+Needs credentials that OverTheCap shares with nflverse.
 }

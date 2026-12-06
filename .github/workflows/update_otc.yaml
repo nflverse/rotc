@@ -1,8 +1,13 @@
+# Triggered with `gh workflow run` by the crontab of an nflverse server, daily
+# at 07:13 UTC. GitHub's own schedule started up to 21 hours late.
+# Also runs after every successful run of the player details on main, so the
+# contracts never wait a day for the fresh details.
 on:
-  schedule:
-    # every day at 7:13 AM UTC = 3:13 AM ET
-    - cron: '13 7 * * *'
   workflow_dispatch:
+  workflow_run:
+    workflows: ["Update OTC Player Details"]
+    types: [completed]
+    branches: [main]
 
 name: Update OTC Contract Data
 
@@ -12,10 +17,21 @@ name: Update OTC Contract Data
 permissions:
   contents: read
 
+# A run that starts while another one is going waits, because both upload to
+# the same releases. GitHub keeps at most one waiting run per group: a newer
+# one replaces it and the replaced run shows as cancelled. That's fine, they
+# all do the same thing.
+concurrency:
+  group: update-otc
+  cancel-in-progress: false
+
 jobs:
   player_ids:
+    # after the player details only if they succeeded
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     name: Update OTC player IDs
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     container: ghcr.io/nflverse/r-runner:latest
     steps:
       - uses: nflverse/actions/setup@v1
@@ -40,12 +56,14 @@ jobs:
           OTC_API_KEY: ${{ secrets.OTC_API_KEY }}
 
   # Joins gsis IDs from the player IDs released above. Runs with the
-  # previous player IDs if that job failed.
+  # previous player IDs if that job failed, but not if it was skipped because
+  # the player details failed.
   contracts:
     needs: player_ids
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') }}
     name: Update OTC contracts
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     container: ghcr.io/nflverse/r-runner:latest
     steps:
       - uses: nflverse/actions/setup@v1

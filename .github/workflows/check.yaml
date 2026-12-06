@@ -1,0 +1,38 @@
+on:
+  push:
+    branches: main
+  pull_request:
+  workflow_dispatch:
+
+name: Check
+
+# No secrets here, because it also runs for pull requests of forks. The tests
+# mock the player ID endpoint and only read public pages of OTC.
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # rotc isn't meant for CRAN, it only has to work where the update
+    # workflows run
+    container: ghcr.io/nflverse/r-runner:latest
+    env:
+      # Without it, R CMD check treats the run like CRAN and skips the snapshot
+      # tests and the live tests against OTC. GitHub sets CI=true, which makes
+      # new snapshots fail too.
+      NOT_CRAN: true
+    steps:
+      # not the setup action, because it keeps the credentials
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # The image has most of them, this adds what's missing, e.g. a new import
+      - name: Install dependencies
+        run: Rscript -e 'pak::local_install_deps(dependencies = TRUE); pak::pkg_install("rcmdcheck")'
+      - name: Check
+        run: Rscript -e 'rcmdcheck::rcmdcheck(args = "--no-manual", build_args = "--no-manual", error_on = "warning", check_dir = "../check")'
+      - name: Show the output of failed tests
+        if: ${{ failure() }}
+        run: find ../check -name 'testthat.Rout*' -exec cat {} +

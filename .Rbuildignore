@@ -5,3 +5,8 @@
 ^\.github$
 ^\.positai$
 ^\.claude$
+^[.]?air[.]toml$
+^[.]?jarl[.]toml$
+^AGENTS\.md$
+^CLAUDE\.md$
+^snapshots$

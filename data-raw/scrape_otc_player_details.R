@@ -1,4 +1,4 @@
-# Scrapes OTC player details. Takes 1-3 hours (4.6k player pages), longer
+# Scrapes OTC player details. Takes about an hour (4.6k player pages), longer
 # than an upload token lasts, so the upload is a separate script:
 # data-raw/release_otc_player_details.R releases the file written here.
 details_file <- Sys.getenv("OTC_DETAILS_FILE", "otc_player_details_update.rds")
@@ -38,7 +38,6 @@ if (FALSE) {
       otc_id,
       draft_team,
       draft_year,
-      draft_team,
       draft_round,
       draft_overall = draft_pick
     )
@@ -49,7 +48,6 @@ if (FALSE) {
       otc_id,
       draft_team,
       draft_year,
-      draft_team,
       draft_round,
       draft_overall
     )
@@ -64,7 +62,6 @@ if (FALSE) {
           otc_id,
           draft_team,
           draft_year,
-          draft_team,
           draft_round,
           draft_overall
         ),
@@ -85,24 +82,32 @@ cli::cli_alert_info(
   "Start updating {length(details_to_update)} player page{?s}..."
 )
 
+# Skips a page that fails, but stops the whole scrape when OTC refuses a
+# request: the other pages would be refused too, and we don't keep knocking.
+scrape_player_details <- function(url) {
+  # one handler: an abort in a handler of its own would reach the error handler
+  tryCatch(
+    rotc::otc_player_details(url),
+    error = function(cnd) {
+      if (inherits(cnd, "httr2_http_403")) {
+        cli::cli_abort(
+          "OverTheCap refused {.url {url}}. Stopping the scrape.",
+          parent = cnd
+        )
+      }
+      cli::cli_alert_danger("Skipping {.url {url}}: {conditionMessage(cnd)}")
+      tibble::tibble()
+    }
+  )
+}
+
 updated <- details_to_update |>
-  purrr::map(purrr::possibly(
-    .f = function(url) {
-      Sys.sleep(0.5)
-      rotc::otc_player_details(url)
-    },
-    otherwise = tibble::tibble(),
-    quiet = FALSE
-  )) |>
+  # rotc throttles requests to OTC itself, no need to sleep here
+  purrr::map(scrape_player_details) |>
   purrr::list_rbind() |>
   # we use otc ID from player urls because the urls can change when
   # player change names or OTC updates names
-  dplyr::mutate(
-    otc_id = as.integer(stringr::str_extract(
-      player_url,
-      "(?<=/)[:digit:]+(?=/)"
-    ))
-  )
+  dplyr::mutate(otc_id = rotc:::otc_id_from_url(player_url))
 
 # This will break if columns don't match.
 # That's by design to make sure we don't mess things up
@@ -122,4 +127,6 @@ if (nrow(save) < nrow(player_details)) {
 
 saveRDS(save, details_file)
 
-cli::cli_alert_success("Saved {.val {nrow(save)}} player details to {.file {details_file}}")
+cli::cli_alert_success(
+  "Saved {.val {nrow(save)}} player details to {.file {details_file}}"
+)
