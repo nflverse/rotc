@@ -21,7 +21,9 @@ rotc scrapes contract data from OverTheCap (OTC). Every request goes through `ot
 - Every function has tests. Parsing tests mock `otc_html()` with small hand-written HTML in `tests/testthat/fixtures/`, never copies of OTC pages.
 - Each scraper also has one live test against OTC that runs with `skip_if_no_otc()`. These catch layout changes on OTC. Keep them few.
 - Tests never call `OTC_PLAYERID_ENDPOINT`.
-- `R CMD check` skips snapshot tests, so also run `CI=true Rscript -e 'devtools::test(stop_on_failure = TRUE)'`.
+- The Check workflow runs `R CMD check` in `ghcr.io/nflverse/r-runner` with `NOT_CRAN=true`, so snapshot and live tests run there. Without `NOT_CRAN=true`, `R CMD check` skips both.
+- Locally, run `CI=true Rscript -e 'devtools::test(stop_on_failure = TRUE)'`. `CI=true` makes new snapshots fail instead of being recorded.
+- A failing snapshot test rewrites its file in `tests/testthat/_snaps/`, so a second run passes. Check `git diff` of `_snaps` after a failure and only keep intended changes.
 - Check new tests with deliberate bugs, in a copy of the repo.
 
 ## Package development
