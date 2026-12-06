@@ -19,23 +19,40 @@
 otc_rookie_classes <- function() {
   cli::cli_progress_step("Scrape rookie class evaluation")
 
-  tbls <- otc_html(paste0(otc_base_url, "/rookie-class-evaluation")) |>
-    rvest::html_table()
+  html_scrape <- otc_html(paste0(otc_base_url, "/rookie-class-evaluation"))
 
-  if (length(tbls) < 2) {
-    cli::cli_abort(
-      "Expected 2 tables on the rookie class evaluation page, found
-      {length(tbls)}. The page layout of OverTheCap may have changed."
-    )
-  }
-
-  snaps <- otc_rookie_table(tbls[[1]], "snap_index")
-  vested_contracts <- otc_rookie_table(tbls[[2]], "vested_contracts")
+  snaps <- html_scrape |>
+    otc_rookie_find_table("Snap Indices") |>
+    otc_rookie_table("snap_index")
+  vested_contracts <- html_scrape |>
+    otc_rookie_find_table("Vested Veteran Contracts") |>
+    otc_rookie_table("vested_contracts")
 
   out <- snaps |>
     dplyr::left_join(vested_contracts, by = c("team", "year"))
 
   otc_as_nflverse_data(out, "Rookie Class Evaluation from OverTheCap.com")
+}
+
+# Both tables of the page have the same shape, so they are found by their
+# heading, not by their position on the page: the first table whose closest
+# heading above it is `heading`.
+otc_rookie_find_table <- function(html_scrape, heading, call = caller_env()) {
+  table_node <- xml2::xml_find_first(
+    html_scrape,
+    sprintf(
+      ".//table[preceding-sibling::h4[1][normalize-space() = '%s']]",
+      heading
+    )
+  )
+  if (inherits(table_node, "xml_missing")) {
+    cli::cli_abort(
+      "Found no table under the heading {.val {heading}} on the rookie class
+      evaluation page. The page layout of OverTheCap may have changed.",
+      call = call
+    )
+  }
+  rvest::html_table(table_node)
 }
 
 # Pivots one of the wide team x year tables of the rookie class evaluation page

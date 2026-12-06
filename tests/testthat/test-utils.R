@@ -4,7 +4,24 @@ test_that("otc_request() identifies rotc and retries", {
   expect_equal(req$url, "https://overthecap.com/x")
   expect_match(req$options$useragent, "^rotc ")
   expect_equal(req$policies$retry_max_tries, 5)
-  expect_type(req$policies$throttle_realm, "character")
+})
+
+test_that("otc_request() allows two requests per second in any url", {
+  # A closed local port fails at once, but only after the throttle waited.
+  # httr2 lets single requests through back to back, only the rate holds:
+  # the first of 4 uses the one token, the other 3 wait for 1.5 s of refill.
+  urls <- c("http://127.0.0.1:1/a", "http://localhost:1/b")
+  attempt <- \(url) try(httr2::req_perform(otc_request(url)), silent = TRUE)
+  elapsed <- suppressMessages(
+    system.time(
+      for (url in rep(urls, 2)) {
+        attempt(url)
+      }
+    )[["elapsed"]]
+  )
+
+  expect_gte(elapsed, 1)
+  expect_contains(httr2::throttle_status()$realm, "https://overthecap.com")
 })
 
 test_that("otc_html() returns parsed html from overthecap.com", {

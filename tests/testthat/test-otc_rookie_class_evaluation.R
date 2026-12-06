@@ -1,4 +1,4 @@
-test_that("otc_rookie_classes() joins both tables per team and year", {
+test_that("otc_rookie_classes() finds tables by heading and joins them", {
   local_otc_fixture("rookie-class-evaluation.html")
   out <- suppressMessages(otc_rookie_classes())
 
@@ -15,7 +15,7 @@ test_that("otc_rookie_classes() joins both tables per team and year", {
   )
 })
 
-test_that("otc_rookie_classes() errors if a table is missing", {
+test_that("otc_rookie_classes() errors without the table headings", {
   local_otc_fixture("player-no-bio.html")
   expect_snapshot(suppressMessages(otc_rookie_classes()), error = TRUE)
 })

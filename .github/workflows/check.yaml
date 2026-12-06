@@ -28,9 +28,9 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      # not part of the image
-      - name: Install tools
-        run: Rscript -e 'pak::pkg_install(c("rcmdcheck", "testthat"))'
+      # The image has most of them, this adds what's missing, e.g. a new import
+      - name: Install dependencies
+        run: Rscript -e 'pak::local_install_deps(dependencies = TRUE); pak::pkg_install("rcmdcheck")'
       - name: Check
         run: Rscript -e 'rcmdcheck::rcmdcheck(args = "--no-manual", build_args = "--no-manual", error_on = "warning", check_dir = "../check")'
       - name: Show the output of failed tests

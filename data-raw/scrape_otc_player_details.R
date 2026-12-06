@@ -38,7 +38,6 @@ if (FALSE) {
       otc_id,
       draft_team,
       draft_year,
-      draft_team,
       draft_round,
       draft_overall = draft_pick
     )
@@ -49,7 +48,6 @@ if (FALSE) {
       otc_id,
       draft_team,
       draft_year,
-      draft_team,
       draft_round,
       draft_overall
     )
@@ -64,7 +62,6 @@ if (FALSE) {
           otc_id,
           draft_team,
           draft_year,
-          draft_team,
           draft_round,
           draft_overall
         ),
@@ -85,22 +82,32 @@ cli::cli_alert_info(
   "Start updating {length(details_to_update)} player page{?s}..."
 )
 
+# Skips a page that fails, but stops the whole scrape when OTC refuses a
+# request: the other pages would be refused too, and we don't keep knocking.
+scrape_player_details <- function(url) {
+  # one handler: an abort in a handler of its own would reach the error handler
+  tryCatch(
+    rotc::otc_player_details(url),
+    error = function(cnd) {
+      if (inherits(cnd, "httr2_http_403")) {
+        cli::cli_abort(
+          "OverTheCap refused {.url {url}}. Stopping the scrape.",
+          parent = cnd
+        )
+      }
+      cli::cli_alert_danger("Skipping {.url {url}}: {conditionMessage(cnd)}")
+      tibble::tibble()
+    }
+  )
+}
+
 updated <- details_to_update |>
   # rotc throttles requests to OTC itself, no need to sleep here
-  purrr::map(purrr::possibly(
-    .f = rotc::otc_player_details,
-    otherwise = tibble::tibble(),
-    quiet = FALSE
-  )) |>
+  purrr::map(scrape_player_details) |>
   purrr::list_rbind() |>
   # we use otc ID from player urls because the urls can change when
   # player change names or OTC updates names
-  dplyr::mutate(
-    otc_id = as.integer(stringr::str_extract(
-      player_url,
-      "(?<=/)[:digit:]+(?=/)"
-    ))
-  )
+  dplyr::mutate(otc_id = rotc:::otc_id_from_url(player_url))
 
 # This will break if columns don't match.
 # That's by design to make sure we don't mess things up

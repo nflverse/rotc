@@ -44,7 +44,6 @@ otc_historical_contracts <- function(
   row_info <- otc_table_rows(table_node)
 
   tbl <- rvest::html_table(table_node) |>
-    janitor::remove_empty("cols") |>
     janitor::clean_names()
 
   if (nrow(tbl) != nrow(row_info)) {
@@ -62,8 +61,29 @@ otc_historical_contracts <- function(
     "inflated_apy",
     "inflated_guaranteed"
   )
+  # Checked before empty columns are dropped, because a column without any
+  # values for a position is no layout change.
+  missing_cols <- setdiff(
+    c(
+      "player",
+      "team",
+      "year_signed",
+      "years",
+      money_cols,
+      "apy_as_percent_of_cap_at_signing"
+    ),
+    names(tbl)
+  )
+  if (length(missing_cols) > 0) {
+    cli::cli_abort(
+      "Table for {.val {position}} has no {cli::qty(missing_cols)}column{?s}
+      {.field {missing_cols}}.
+      The page layout of OverTheCap may have changed."
+    )
+  }
 
   tbl <- tbl |>
+    janitor::remove_empty("cols") |>
     dplyr::rename(apy_cap_pct = apy_as_percent_of_cap_at_signing) |>
     dplyr::mutate(
       dplyr::across(dplyr::where(is.character), \(x) dplyr::na_if(x, "")),
@@ -101,10 +121,15 @@ otc_historical_contracts <- function(
 #' otc_historical_contracts_all(c("QB", "K"))
 #' }
 otc_historical_contracts_all <- function(positions = NULL) {
-  check_character(positions, allow_na = FALSE, allow_null = TRUE)
   if (is.null(positions)) {
     positions <- names(available_positions)
   }
+  # before the first scrape, so a typo doesn't fail after several positions
+  positions <- rlang::arg_match(
+    positions,
+    names(available_positions),
+    multiple = TRUE
+  )
   out <- purrr::map(positions, otc_historical_contracts) |>
     purrr::list_rbind()
   otc_as_nflverse_data(out, "Historical Contract Data from OverTheCap.com")

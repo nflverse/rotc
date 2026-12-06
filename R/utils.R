@@ -2,10 +2,11 @@ otc_base_url <- "https://overthecap.com"
 
 # Builds a request to OverTheCap with the settings every scraper in this
 # package shares: an identifying user agent, retries, and a throttle that keeps
-# us at no more than one request per half second across all calls in a session.
-# The throttle replaces manual `Sys.sleep()` calls in bulk scrapes. It only
-# waits as long as needed, so a request that already took a while isn't
-# followed by an extra fixed pause.
+# us at no more than two requests per second on average across all calls in a
+# session. It's a token bucket, so now and then two requests go out back to
+# back, but the average holds. The throttle replaces manual `Sys.sleep()` calls
+# in bulk scrapes. It only waits as long as needed, so a request that already
+# took a while isn't followed by an extra fixed pause.
 otc_request <- function(url) {
   httr2::request(url) |>
     httr2::req_user_agent("rotc (https://github.com/nflverse/rotc)") |>

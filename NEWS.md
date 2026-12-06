@@ -2,8 +2,8 @@
 
 * New `otc_rookie_classes()` scrapes OverTheCap's rookie class evaluation.
 * All requests to OverTheCap now go through one helper. It sends a `rotc` user
-  agent and keeps requests at least half a second apart across a session, so
-  bulk scrapes no longer need a manual `Sys.sleep()` between pages.
+  agent and keeps requests at no more than two per second on average across a
+  session, so bulk scrapes no longer need a manual `Sys.sleep()` between pages.
 * `otc_historical_contracts()` now reads player links and active status from
   each table row, so `otc_id`s can no longer shift if OTC adds player links
   elsewhere on the page. It errors if the table and its rows don't match.
