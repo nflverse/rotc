@@ -1,5 +1,6 @@
-# Triggered with `gh workflow run` by the crontab of an nflverse server, daily
-# at 07:13 UTC. GitHub's own schedule started up to 21 hours late.
+# Triggered with `gh workflow run` by the crontab of an nflverse server,
+# daily in New York time (schedule: https://status.nflverse.com). GitHub's
+# own schedule started up to 21 hours late.
 # Also runs after every successful run of the player details on main, so the
 # contracts never wait a day for the fresh details.
 on:
