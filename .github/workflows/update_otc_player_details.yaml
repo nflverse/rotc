@@ -1,5 +1,6 @@
-# Triggered with `gh workflow run` by the crontab of an nflverse server, every
-# Sunday at 04:29 UTC. GitHub's own schedule started up to 9 hours late.
+# Triggered with `gh workflow run` by the crontab of an nflverse server,
+# weekly in New York time (schedule: https://status.nflverse.com). GitHub's
+# own schedule started up to 9 hours late.
 # A successful run on main starts "Update OTC Contract Data" (update_otc.yaml).
 on:
   workflow_dispatch:
