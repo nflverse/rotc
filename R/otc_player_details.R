@@ -3,9 +3,14 @@
 #' @param player_url A valid OverTheCap player url
 #'
 #' @return A one-row tibble with the player's bio, draft details, and the list
-#'   columns `season_history` and `contract_history`. An empty tibble if the
-#'   page has neither history. Undrafted players get their entry year in
-#'   `draft_year` and their first team in `draft_team`.
+#'   columns `season_history`, `contract_history` and `current_schedule`.
+#'   For players without season history, the schedule contains `year`,
+#'   `cap_number` and `cash_due` with amounts as dollar strings. Scheduled
+#'   cash is distinct from cash paid. The schedule is NULL when season history
+#'   exists or neither schedule table is present. Incomplete or ambiguous
+#'   tables raise an error. Returns an empty tibble if no data is available.
+#'   Undrafted players get their entry year in `draft_year` and their first
+#'   team in `draft_team`.
 #' @export
 #'
 #' @examples
@@ -43,7 +48,13 @@ otc_player_details <- function(player_url) {
     purrr::pluck(1) |>
     otc_clean_history()
 
-  if (is.null(season_history) && is.null(contract_history)) {
+  schedule <- if (is.null(season_history)) {
+    otc_current_schedule(html_scrape)
+  }
+
+  if (
+    is.null(season_history) && is.null(contract_history) && is.null(schedule)
+  ) {
     cli::cli_alert_info("No relevant data for {.url {player_url}}")
     return(tibble::tibble())
   }
@@ -51,7 +62,8 @@ otc_player_details <- function(player_url) {
   histories <- tibble::tibble(
     season_history = list(season_history),
     contract_history = list(contract_history),
-    player_url = player_url
+    player_url = player_url,
+    current_schedule = list(schedule)
   )
 
   # Active players have their bio in "league-entry-info", inactive players in
@@ -68,7 +80,7 @@ otc_player_details <- function(player_url) {
     xml2::xml_text()
   bio_items <- bio_items[stringr::str_detect(bio_items, ": ")]
 
-  # no bio at all: return histories only
+  # No bio on this page
   if (length(bio_items) == 0) {
     return(histories)
   }

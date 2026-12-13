@@ -48,10 +48,27 @@ player_details_parsed <- player_details |>
   # player url would be duplicated so we drop it here
   dplyr::select(-player_url)
 
+# The daily job can run before the first weekly details update.
+if (
+  "current_schedule" %in%
+    names(player_details_parsed) &&
+    any(lengths(player_details_parsed$current_schedule) > 0L)
+) {
+  player_details_parsed <- parse_money_columns(
+    player_details_parsed,
+    "current_schedule"
+  )
+}
+
 contracts <- rotc::otc_historical_contracts_all()
 contracts$gsis_id <- id_map[as.character(contracts$otc_id)]
 
 save <- dplyr::left_join(contracts, player_details_parsed, by = "otc_id")
+
+# The player-level join also reaches old contracts for the same OTC ID.
+if ("current_schedule" %in% names(save)) {
+  save$current_schedule[!save$is_active] <- list(NULL)
+}
 
 nflversedata::nflverse_save(
   data_frame = save,

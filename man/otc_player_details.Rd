@@ -11,9 +11,14 @@ otc_player_details(player_url)
 }
 \value{
 A one-row tibble with the player's bio, draft details, and the list
-columns \code{season_history} and \code{contract_history}. An empty tibble if the
-page has neither history. Undrafted players get their entry year in
-\code{draft_year} and their first team in \code{draft_team}.
+columns \code{season_history}, \code{contract_history} and \code{current_schedule}.
+For players without season history, the schedule contains \code{year},
+\code{cap_number} and \code{cash_due} with amounts as dollar strings. Scheduled
+cash is distinct from cash paid. The schedule is NULL when season history
+exists or neither schedule table is present. Incomplete or ambiguous
+tables raise an error. Returns an empty tibble if no data is available.
+Undrafted players get their entry year in \code{draft_year} and their first
+team in \code{draft_team}.
 }
 \description{
 Scrape Player Details
