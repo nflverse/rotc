@@ -3,14 +3,12 @@
 #' @param player_url A valid OverTheCap player url
 #'
 #' @return A one-row tibble with the player's bio, draft details, and the list
-#'   columns `season_history`, `contract_history` and `current_schedule`.
-#'   For players without season history, the schedule contains `year`,
-#'   `cap_number` and `cash_due` with amounts as dollar strings. Scheduled
-#'   cash is distinct from cash paid. The schedule is NULL when season history
-#'   exists or neither schedule table is present. Incomplete or ambiguous
-#'   tables raise an error. Returns an empty tibble if no data is available.
-#'   Undrafted players get their entry year in `draft_year` and their first
-#'   team in `draft_team`.
+#'   columns `season_history` and `contract_history`. When season history is
+#'   missing, the current contract and cash flow tables supply `season_history`.
+#'   For these rows, `cash_paid` is the cash due for the year. If the tables
+#'   cannot be matched, the function warns and leaves `season_history` NULL.
+#'   Returns an empty tibble if the page has neither history. Undrafted players
+#'   get their entry year in `draft_year` and their first team in `draft_team`.
 #' @export
 #'
 #' @examples
@@ -48,13 +46,15 @@ otc_player_details <- function(player_url) {
     purrr::pluck(1) |>
     otc_clean_history()
 
-  schedule <- if (is.null(season_history)) {
-    otc_current_schedule(html_scrape)
+  if (is.null(season_history)) {
+    season_history <- otc_current_history(
+      html_scrape,
+      contract_history,
+      player_url
+    )
   }
 
-  if (
-    is.null(season_history) && is.null(contract_history) && is.null(schedule)
-  ) {
+  if (is.null(season_history) && is.null(contract_history)) {
     cli::cli_alert_info("No relevant data for {.url {player_url}}")
     return(tibble::tibble())
   }
@@ -62,8 +62,7 @@ otc_player_details <- function(player_url) {
   histories <- tibble::tibble(
     season_history = list(season_history),
     contract_history = list(contract_history),
-    player_url = player_url,
-    current_schedule = list(schedule)
+    player_url = player_url
   )
 
   # Active players have their bio in "league-entry-info", inactive players in
@@ -80,7 +79,7 @@ otc_player_details <- function(player_url) {
     xml2::xml_text()
   bio_items <- bio_items[stringr::str_detect(bio_items, ": ")]
 
-  # No bio on this page
+  # no bio at all: return histories only
   if (length(bio_items) == 0) {
     return(histories)
   }
@@ -93,6 +92,121 @@ otc_player_details <- function(player_url) {
     janitor::clean_names() |>
     otc_parse_entry() |>
     dplyr::bind_cols(histories)
+}
+
+# Read the body separately so a multi-row header cannot hide the first season.
+otc_current_history <- function(html, contract_history, player_url) {
+  contract <- rvest::html_elements(html, "table.current-contract")
+  cash <- rvest::html_elements(html, "table.cash-flow-table")
+  if (!length(contract) && !length(cash)) {
+    return(NULL)
+  }
+
+  unavailable <- function(reason) {
+    cli::cli_warn(
+      c(
+        "Could not read season history from the current contract at {.url {player_url}}.",
+        "x" = reason
+      ),
+      class = "otc_current_history_warning"
+    )
+    NULL
+  }
+
+  active <- which(contract_history[["status"]] == "Active")
+  team <- unique(contract_history[["team"]][active])
+  if (
+    length(contract) != 1L ||
+      length(cash) != 1L ||
+      length(team) != 1L ||
+      is.na(team) ||
+      !nzchar(team)
+  ) {
+    return(unavailable(
+      "Expected one current contract, cash flow table and team."
+    ))
+  }
+
+  headers <- xml2::xml_find_all(contract, "./thead/tr[1]/th")
+  classes <- strsplit(xml2::xml_attr(headers, "class", default = ""), "\\s+")
+  spans <- xml2::xml_attr(headers, "colspan", default = "1")
+  spans <- suppressWarnings(as.integer(spans))
+  rows <- xml2::xml_find_all(contract, "./tbody/tr")
+  if (
+    !length(rows) ||
+      anyNA(spans) ||
+      any(spans < 1L) ||
+      any(xml2::xml_find_num(rows, "count(./td)") != sum(spans)) ||
+      length(xml2::xml_find_all(rows, "./td[@colspan or @rowspan]")) > 0L
+  ) {
+    return(unavailable("The contract rows do not match the header."))
+  }
+
+  # Bonus and guarantee columns vary by contract. Ignore unrelated columns.
+  fields <- c(
+    year = "year",
+    base_salary = "base-salary",
+    prorated_bonus = "prorated-bonus",
+    roster_bonus = "regular-roster-bonus",
+    guaranteed_salary = "salary-guarantees",
+    cap_number = "cap-number",
+    cap_percent = "cap-percentage"
+  )
+  history <- list()
+  for (field in names(fields)) {
+    pos <- which(vapply(classes, \(x) fields[[field]] %in% x, logical(1)))
+    if (!length(pos)) {
+      next
+    }
+    if (length(pos) != 1L || spans[pos] != 1L) {
+      return(unavailable("A contract column is ambiguous."))
+    }
+    col <- sum(spans[seq_len(pos)])
+    cells <- xml2::xml_find_first(rows, sprintf("./td[%d]", col))
+    history[[field]] <- if (field == "year") {
+      # A year can contain an additional note about a contract trigger.
+      xml2::xml_find_chr(cells, "normalize-space(text()[1])")
+    } else {
+      rvest::html_text2(cells)
+    }
+  }
+
+  # Cash Due runs across the page. Match by year even when the order differs.
+  due <- rvest::html_elements(cash, "tbody tr.annual-cash")
+  years <- xml2::xml_find_all(cash, "./thead/tr/th[position() > 1]") |>
+    rvest::html_text2()
+  values <- rvest::html_text2(xml2::xml_find_all(due, "./td"))
+  if (
+    is.null(history$year) ||
+      is.null(history$cap_number) ||
+      length(due) != 1L ||
+      length(values) != length(years) + 1L ||
+      !identical(values[1], "Cash Due") ||
+      !all(grepl("^[0-9]{4}$", history$year)) ||
+      anyDuplicated(years) > 0L ||
+      anyDuplicated(history$year) > 0L ||
+      !setequal(years, history$year)
+  ) {
+    return(unavailable(
+      "Expected a cap number column and matching cash flow years."
+    ))
+  }
+
+  history$cash_paid <- values[-1L][match(history$year, years)]
+  for (field in setdiff(names(history), c("year", "cap_percent"))) {
+    values <- history[[field]]
+    values[values %in% c("", "--")] <- NA_character_
+    valid <- is.na(values) |
+      grepl("^[$]([0-9]+|[0-9]{1,3}(,[0-9]{3})+)$", values)
+    if (!all(valid)) {
+      return(unavailable("A contract amount is not a dollar value."))
+    }
+    history[[field]] <- values
+  }
+
+  history$team <- team
+  tibble::as_tibble(history) |>
+    dplyr::relocate("team", .after = "year")
 }
 
 otc_clean_history <- function(df) {

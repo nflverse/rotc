@@ -109,12 +109,6 @@ updated <- details_to_update |>
   # player change names or OTC updates names
   dplyr::mutate(otc_id = rotc:::otc_id_from_url(player_url))
 
-# The previous details release predates the schedule column. Keep existing
-# rows until their own player pages have been refreshed.
-if (!"current_schedule" %in% names(player_details)) {
-  player_details$current_schedule <- vector("list", nrow(player_details))
-}
-
 # This will break if columns don't match.
 # That's by design to make sure we don't mess things up
 save <- player_details |>
