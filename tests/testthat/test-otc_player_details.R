@@ -32,6 +32,28 @@ test_that("otc_player_details() parses an active drafted player", {
   expect_equal(out$contract_history[[1]]$total, "$3,737,012")
 })
 
+test_that("otc_player_details() uses the current contract when season history is missing", {
+  local_otc_fixture("player-current-only.html")
+  out <- suppressMessages(otc_player_details(
+    "https://example.com/player/new/5/"
+  ))
+
+  expect_identical(
+    out$season_history[[1]],
+    tibble::tibble(
+      year = c("2026", "2027"),
+      team = c("Bears", "Bears"),
+      base_salary = c("$800,000", "$900,000"),
+      prorated_bonus = c("$100,000", "$100,000"),
+      roster_bonus = c("$0", "$20,000"),
+      guaranteed_salary = c("$800,000", "$0"),
+      cap_number = c("$900,000", "$1,020,000"),
+      cap_percent = c("0.3%", "--"),
+      cash_paid = c("$1,000,000", "$920,000")
+    )
+  )
+})
+
 test_that("otc_player_details() parses an inactive undrafted player", {
   local_otc_fixture("player-inactive-undrafted.html")
   out <- suppressMessages(otc_player_details("https://example.com/player/b/2/"))
