@@ -87,7 +87,15 @@ cli::cli_alert_info(
 scrape_player_details <- function(url) {
   # one handler: an abort in a handler of its own would reach the error handler
   tryCatch(
-    rotc::otc_player_details(url),
+    # Rscript would only count these warnings at the end of the scrape. Log them
+    # right away, so the log shows which pages need a look.
+    withCallingHandlers(
+      rotc::otc_player_details(url),
+      otc_current_history_warning = function(cnd) {
+        cli::cli_alert_warning("{conditionMessage(cnd)}")
+        invokeRestart("muffleWarning")
+      }
+    ),
     error = function(cnd) {
       if (inherits(cnd, "httr2_http_403")) {
         cli::cli_abort(

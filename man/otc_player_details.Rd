@@ -13,7 +13,8 @@ otc_player_details(player_url)
 A one-row tibble with the player's bio, draft details, and the list
 columns \code{season_history} and \code{contract_history}. When season history is
 missing, the current contract and cash flow tables supply \code{season_history}.
-For these rows, \code{cash_paid} is the cash due for the year. If the tables
+For these rows, \code{cash_paid} is the cash due for the year, and unlike the
+season history table they have no \code{"Total"} row. If the tables
 cannot be matched, the function warns and leaves \code{season_history} NULL.
 Returns an empty tibble if the page has neither history. Undrafted players
 get their entry year in \code{draft_year} and their first team in \code{draft_team}.

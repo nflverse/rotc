@@ -5,7 +5,8 @@
 #' @return A one-row tibble with the player's bio, draft details, and the list
 #'   columns `season_history` and `contract_history`. When season history is
 #'   missing, the current contract and cash flow tables supply `season_history`.
-#'   For these rows, `cash_paid` is the cash due for the year. If the tables
+#'   For these rows, `cash_paid` is the cash due for the year, and unlike the
+#'   season history table they have no `"Total"` row. If the tables
 #'   cannot be matched, the function warns and leaves `season_history` NULL.
 #'   Returns an empty tibble if the page has neither history. Undrafted players
 #'   get their entry year in `draft_year` and their first team in `draft_team`.
@@ -172,36 +173,45 @@ otc_current_history <- function(html, contract_history, player_url) {
   }
 
   # Cash Due runs across the page. Match by year even when the order differs.
+  # Players who were paid under earlier deals, such as practice squad
+  # contracts, also have an "Old Money" column, which is not a season.
   due <- rvest::html_elements(cash, "tbody tr.annual-cash")
   years <- xml2::xml_find_all(cash, "./thead/tr/th[position() > 1]") |>
     rvest::html_text2()
-  values <- rvest::html_text2(xml2::xml_find_all(due, "./td"))
+  due_cells <- rvest::html_text2(xml2::xml_find_all(due, "./td"))
   if (
     is.null(history$year) ||
       is.null(history$cap_number) ||
       length(due) != 1L ||
-      length(values) != length(years) + 1L ||
-      !identical(values[1], "Cash Due") ||
-      !all(grepl("^[0-9]{4}$", history$year)) ||
+      length(due_cells) != length(years) + 1L ||
+      !identical(due_cells[1], "Cash Due")
+  ) {
+    return(unavailable(
+      "Expected a cap number column and one Cash Due row."
+    ))
+  }
+  is_season <- grepl("^[0-9]{4}$", years)
+  cash_due <- due_cells[-1L][is_season]
+  years <- years[is_season]
+  if (
+    !all(grepl("^[0-9]{4}$", history$year)) ||
       anyDuplicated(years) > 0L ||
       anyDuplicated(history$year) > 0L ||
       !setequal(years, history$year)
   ) {
-    return(unavailable(
-      "Expected a cap number column and matching cash flow years."
-    ))
+    return(unavailable("The cash flow years do not match the contract."))
   }
 
-  history$cash_paid <- values[-1L][match(history$year, years)]
+  history$cash_paid <- cash_due[match(history$year, years)]
   for (field in setdiff(names(history), c("year", "cap_percent"))) {
-    values <- history[[field]]
-    values[values %in% c("", "--")] <- NA_character_
-    valid <- is.na(values) |
-      grepl("^[$]([0-9]+|[0-9]{1,3}(,[0-9]{3})+)$", values)
+    amounts <- history[[field]]
+    amounts[amounts %in% c("", "--")] <- NA_character_
+    valid <- is.na(amounts) |
+      grepl("^[$]([0-9]+|[0-9]{1,3}(,[0-9]{3})+)$", amounts)
     if (!all(valid)) {
       return(unavailable("A contract amount is not a dollar value."))
     }
-    history[[field]] <- values
+    history[[field]] <- amounts
   }
 
   history$team <- team
