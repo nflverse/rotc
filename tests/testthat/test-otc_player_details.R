@@ -54,6 +54,22 @@ test_that("otc_player_details() uses the current contract when season history is
   )
 })
 
+test_that("otc_player_details() warns when the current contract can't be matched", {
+  page <- readLines(test_path("fixtures", "player-current-only.html")) |>
+    sub(pattern = "<th>2027</th>", replacement = "<th>2028</th>")
+  local_mocked_bindings(otc_html = \(url) {
+    xml2::read_html(paste(page, collapse = "\n"))
+  })
+
+  expect_snapshot(
+    out <- suppressMessages(otc_player_details(
+      "https://example.com/player/new/5/"
+    ))
+  )
+  expect_null(out$season_history[[1]])
+  expect_identical(out$contract_history[[1]]$team, c("Jets", "Bears"))
+})
+
 test_that("otc_player_details() parses an inactive undrafted player", {
   local_otc_fixture("player-inactive-undrafted.html")
   out <- suppressMessages(otc_player_details("https://example.com/player/b/2/"))
