@@ -13,6 +13,7 @@
 * Removed the dependency on stringi.
 * Added tests. Parsing is tested offline against hand-written HTML, and one live test per scraper catches layout changes on OverTheCap.
 * Added agent instructions (`AGENTS.md`) and air and jarl configs, adapted from nflverse-games.
+* Write `historical_contracts` to .csv.gz.
 
 # rotc 0.3.1
 
