@@ -61,4 +61,15 @@ nflversedata::nflverse_save(
   file_types = c("rds", "parquet")
 )
 
+# The csv is for our Julia package NFLData.jl, because Parquet2.jl can't read the
+# list columns of the parquet file. csv can't hold the nested season_history and
+# contract_history either, so it's saved separately without them.
+nflversedata::nflverse_save(
+  data_frame = dplyr::select(save, !dplyr::where(is.list)),
+  file_name = "historical_contracts",
+  nflverse_type = "Historical Contract Data from OverTheCap.com",
+  release_tag = "contracts",
+  file_types = "csv.gz"
+)
+
 cli::cli_alert_success("DONE!")
